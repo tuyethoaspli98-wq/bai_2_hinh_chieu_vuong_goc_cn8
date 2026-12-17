@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D: Hình Chiếu Vuông Góc - Công Nghệ 8 (KNTT)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tải Three.js & OrbitControls có tự động dự phòng nhiều CDN để tăng độ ổn định
+    (function loadThreeWithFallback() {
+      const threeUrls = [
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js",
+        "https://unpkg.com/three@0.128.0/build/three.min.js"
+      ];
+      const controlsUrls = [
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js",
+        "https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/controls/OrbitControls.min.js"
+      ];
+
+      function loadScriptList(urls, index, onDone) {
+        if (index >= urls.length) {
+          onDone(false);
+          return;
+        }
+        const s = document.createElement("script");
+        s.src = urls[index];
+        s.async = false;
+        s.onload = () => onDone(true);
+        s.onerror = () => loadScriptList(urls, index + 1, onDone);
+        document.head.appendChild(s);
+      }
+
+      window.__threeReadyPromise = new Promise((resolve) => {
+        loadScriptList(threeUrls, 0, (okThree) => {
+          if (!okThree || typeof THREE === "undefined") {
+            resolve(false);
+            return;
+          }
+          loadScriptList(controlsUrls, 0, (okControls) => {
+            resolve(Boolean(okControls && typeof THREE.OrbitControls !== "undefined"));
+          });
+        });
+      });
+    })();
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Be Vietnam Pro', sans-serif; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #f1f5f9; }
+    
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .btn-active {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+      color: #ffffff !important;
+      border-color: #0369a1 !important;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+    }
+
+    .btn-unfold-active {
+      background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+      color: #ffffff !important;
+      border-color: #b45309 !important;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.4);
+    }
+
+    #canvas-container {
+      background: radial-gradient(circle at 45% 45%, #ffffff 0%, #e2e8f0 100%);
+    }
+  </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen w-screen select-none">
+
+  <!-- LEFT 75%: 3D INTERACTIVE CANVAS -->
+  <div id="canvas-container" class="relative w-full md:w-3/4 h-3/5 md:h-full overflow-hidden">
+    
+    <!-- Top Floating Title Badge with Collapsible Toggle -->
+    <div id="title-card" class="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg rounded-2xl transition-all duration-300 max-w-lg">
+      <div class="flex items-center justify-between gap-3 px-4 py-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-600 animate-pulse shrink-0"></span>
+          <span id="compact-title" class="hidden font-extrabold text-sm text-slate-800 truncate">
+            Bài 2: Hình chiếu vuông góc
+          </span>
+          <span id="full-kicker" class="text-xs font-bold uppercase tracking-wider text-sky-700 truncate">
+            Công Nghệ 8 • Kết Nối Tri Thức
+          </span>
+        </div>
+
+        <button id="btn-toggle-title" title="Thu gọn / Mở rộng bảng tiêu đề để tránh che hình chiếu"
+          class="flex items-center gap-1 bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 font-bold text-xs px-2.5 py-1 rounded-lg border border-slate-200 transition cursor-pointer shrink-0">
+          <svg id="icon-chevron" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+          </svg>
+          <span id="toggle-title-text">Thu gọn</span>
+        </button>
+      </div>
+
+      <div id="title-card-body" class="px-4 pb-3 pt-0.5 border-t border-slate-100">
+        <h1 class="text-lg md:text-xl font-extrabold text-slate-800 leading-tight">
+          BÀI 2: HÌNH CHIẾU VUÔNG GÓC
+        </h1>
+        <p id="subtitle-info" class="text-xs text-slate-600 mt-1 font-medium leading-snug">
+          Phương pháp chiếu góc thứ nhất (TCVN) • Kéo chuột trái xoay 360°, lăn chuột thu/phóng
+        </p>
+      </div>
+    </div>
+
+    <!-- Top Right Fullscreen Button -->
+    <div class="absolute top-3 right-3 z-10 flex items-center gap-2">
+      <button id="btn-fullscreen" title="Phóng to toàn màn hình trình chiếu"
+        class="flex items-center gap-2 bg-white/95 hover:bg-sky-50 text-slate-800 font-bold text-xs md:text-sm px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 transition active:scale-95 cursor-pointer">
+        <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <span id="fs-text">Toàn màn hình</span>
+      </button>
+    </div>
+
+    <!-- Error Notice if offline -->
+    <div id="status-msg" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-white/90 p-6 text-center">
+      <div class="max-w-md bg-rose-50 border-2 border-rose-300 rounded-2xl p-5 shadow-lg">
+        <h3 class="text-lg font-extrabold text-rose-700">Chưa kết nối được thư viện 3D</h3>
+        <p class="text-sm text-slate-700 mt-2">Vui lòng kiểm tra kết nối Internet rồi bấm tải lại trang (hoặc mở bằng Chrome/Safari) để tải thư viện đồ họa 3D.</p>
+      </div>
+    </div>
+
+    <!-- Bottom Legend / TCVN Line Standard Info -->
+    <div id="legend-bar" class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 bg-white/95 backdrop-blur-md border border-slate-200 shadow-md rounded-xl px-4 py-2 text-xs md:text-sm pointer-events-none">
+      <div class="flex flex-wrap items-center gap-3 md:gap-4">
+        <div class="flex items-center gap-1.5 font-semibold text-slate-700">
+          <span class="w-5 h-1 bg-slate-900 inline-block"></span>
+          <span>Nét liền đậm: Cạnh thấy</span>
+        </div>
+        <div class="flex items-center gap-1.5 font-semibold text-slate-700">
+          <span class="w-5 h-0 border-t-2 border-dashed border-slate-900 inline-block"></span>
+          <span>Nét đứt: Cạnh khuất</span>
+        </div>
+        <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+          <span class="w-5 h-0.5 bg-slate-900 inline-block"></span>
+          <span>Kích thước TCVN (mm)</span>
+        </div>
+        <div class="flex items-center gap-1.5 font-semibold text-red-600">
+          <span class="w-5 h-0 border-t-2 border-dashed border-red-500 inline-block"></span>
+          <span>Tia chiếu</span>
+        </div>
+      </div>
+      <div id="mode-badge" class="font-bold text-sky-700 bg-sky-100 px-3 py-1 rounded-lg">
+        Chế độ: Không gian 3D (Hình 2.4)
+      </div>
+    </div>
+
+    <!-- Three.js Canvas Mount -->
+    <div id="webgl-mount" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+  </div>
+
+  <!-- RIGHT 25%: TEACHER CONTROL PANEL -->
+  <div class="w-full md:w-1/4 h-2/5 md:h-full bg-white border-t md:border-t-0 md:border-l border-slate-200 shadow-xl flex flex-col justify-between overflow-y-auto p-4 md:p-5 gap-4 z-20">
+    
+    <div class="space-y-4">
+      <!-- GROUP 1: CHỌN VẬT THỂ MẪU -->
+      <section>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-amber-100 text-amber-700 font-extrabold text-sm">1</span>
+          <h2 class="text-sm md:text-base font-extrabold text-slate-800 uppercase tracking-wide">Chọn vật thể mẫu (SGK)</h2>
+        </div>
+        <div class="grid grid-cols-1 gap-2">
+          <button data-model="0" class="model-btn btn-active text-left px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            Mẫu 1: Khối hộp rỗng (H.2.4)
+            <span class="block text-xs font-normal opacity-85 mt-0.5">Kích thước: 60×60×50, lỗ vuông 30×30</span>
+          </button>
+          <button data-model="1" class="model-btn text-left px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            Mẫu 2: Gối đỡ (H.2.21 & H.2.24)
+            <span class="block text-xs font-normal opacity-85 mt-0.5">Đế 80×70×30 + Khối trụ Ø60×40</span>
+          </button>
+          <button data-model="2" class="model-btn text-left px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            Mẫu 3: Giá đỡ (H.2.25)
+            <span class="block text-xs font-normal opacity-85 mt-0.5">Đế 80×70×30 + Trụ Ø60×20 + Nón Ø40×30</span>
+          </button>
+        </div>
+      </section>
+
+      <hr class="border-slate-200" />
+
+      <!-- GROUP 2: CHUYỂN GÓC NHÌN CAMERA -->
+      <section>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-sky-100 text-sky-700 font-extrabold text-sm">2</span>
+          <h2 class="text-sm md:text-base font-extrabold text-slate-800 uppercase tracking-wide">Hướng chiếu & Góc nhìn</h2>
+        </div>
+        <div class="grid grid-cols-1 gap-1.5">
+          <button data-view="iso" class="view-btn btn-active flex items-center justify-between px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            <span>🎥 Góc nhìn 3D tổng thể</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-black/10">3D</span>
+          </button>
+          <button data-view="front" class="view-btn flex items-center justify-between px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-emerald-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            <span>⬅️ Hướng chiếu từ trước</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">HC Đứng</span>
+          </button>
+          <button data-view="top" class="view-btn flex items-center justify-between px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-amber-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            <span>⬇️ Hướng chiếu từ trên</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800">HC Bằng</span>
+          </button>
+          <button data-view="left" class="view-btn flex items-center justify-between px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-rose-50 font-bold text-sm text-slate-700 transition cursor-pointer">
+            <span>➡️ Hướng chiếu từ trái</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-rose-100 text-rose-800">HC Cạnh</span>
+          </button>
+        </div>
+      </section>
+
+      <hr class="border-slate-200" />
+
+      <!-- GROUP 3: HIỆU ỨNG TRẢI PHẲNG & HIỂN THỊ -->
+      <section>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="flex items-center justify-center w-6 h-6 rounded-lg bg-rose-100 text-rose-700 font-extrabold text-sm">3</span>
+          <h2 class="text-sm md:text-base font-extrabold text-slate-800 uppercase tracking-wide">Bản vẽ 2D & Ghi kích thước</h2>
+        </div>
+
+        <button id="btn-unfold"
+          class="w-full py-3 px-4 rounded-xl border-2 border-amber-500 bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow-lg transition transform active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+          </svg>
+          <span id="unfold-label">TRẢI PHẲNG 3 MẶT CHIẾU (H.2.5)</span>
+        </button>
+
+        <!-- Toggle Dimensions Button -->
+        <button id="btn-dims"
+          class="w-full mt-2 py-2.5 px-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-800 font-extrabold text-xs md:text-sm hover:bg-blue-100 transition cursor-pointer flex items-center justify-center gap-2">
+          <span>📏 Số liệu kích thước: BẬT</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2 mt-2">
+          <button id="btn-rays"
+            class="py-2 px-2.5 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 font-bold text-xs hover:bg-sky-100 transition cursor-pointer">
+            👁️ Tia chiếu: BẬT
+          </button>
+          <button id="btn-planes"
+            class="py-2 px-2.5 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 font-bold text-xs hover:bg-sky-100 transition cursor-pointer">
+            📐 Khung MP: BẬT
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Pedagogical Note Footer -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-600 leading-relaxed">
+      <strong class="text-slate-800">Chuẩn TCVN (SGK Tr.8–9):</strong>
+      Đường gióng vượt quá đường kích thước <span class="font-bold text-slate-800">2–4 mm</span>; chữ số đặt phía trên (nét ngang) hoặc bên trái (nét đứng).
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', async function () {
+      let isTitleCollapsed = false;
+      const titleCardBody = document.getElementById('title-card-body');
+      const compactTitle = document.getElementById('compact-title');
+      const fullKicker = document.getElementById('full-kicker');
+      const toggleTitleText = document.getElementById('toggle-title-text');
+      const iconChevron = document.getElementById('icon-chevron');
+      const btnToggleTitle = document.getElementById('btn-toggle-title');
+
+      function setTitleCollapsed(collapsed) {
+        isTitleCollapsed = collapsed;
+        if (isTitleCollapsed) {
+          titleCardBody.classList.add('hidden');
+          compactTitle.classList.remove('hidden');
+          fullKicker.classList.add('hidden');
+          toggleTitleText.textContent = 'Mở rộng';
+          iconChevron.style.transform = 'rotate(180deg)';
+        } else {
+          titleCardBody.classList.remove('hidden');
+          compactTitle.classList.add('hidden');
+          fullKicker.classList.remove('hidden');
+          toggleTitleText.textContent = 'Thu gọn';
+          iconChevron.style.transform = 'rotate(0deg)';
+        }
+      }
+
+      btnToggleTitle.addEventListener('click', () => {
+        setTitleCollapsed(!isTitleCollapsed);
+      });
+
+      const libReady = window.__threeReadyPromise ? await window.__threeReadyPromise : (typeof THREE !== 'undefined' && typeof THREE.OrbitControls !== 'undefined');
+      if (!libReady) {
+        document.getElementById('status-msg').classList.remove('hidden');
+        return;
+      }
+
+      // ==========================================
+      // 1. SCENE, CAMERA, RENDERER SETUP
+      // ==========================================
+      const mount = document.getElementById('webgl-mount');
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(36, Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight), 1, 2000);
+      const defaultCamPos = new THREE.Vector3(-215, 175, 240);
+      const defaultTarget = new THREE.Vector3(6, -6, -6);
+      camera.position.copy(defaultCamPos);
+
+      let camAnimating = false;
+      const targetCamPos = new THREE.Vector3().copy(defaultCamPos);
+      const targetLookAt = new THREE.Vector3().copy(defaultTarget);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setSize(mount.clientWidth, mount.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      mount.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.copy(defaultTarget);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 100;
+      controls.maxDistance = 650;
+
+      controls.addEventListener('start', () => {
+        camAnimating = false;
+        if (!isTitleCollapsed) {
+          setTitleCollapsed(true);
+        }
+      });
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.88);
+      scene.add(ambientLight);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.65);
+      dirLight1.position.set(-150, 260, 220);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xe0f2fe, 0.35);
+      dirLight2.position.set(180, -100, -150);
+      scene.add(dirLight2);
+
+      // ==========================================
+      // 2. COORDINATE SYSTEM & 3 PROJECTION PLANES
+      // ==========================================
+      const S = 136;
+      const OX = 62;
+      const OY = -62;
+      const OZ = -62;
+
+      const rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      function drawRoundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function createPlaneLabel(text, bgColor, textColor) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 96;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        drawRoundRect(ctx, 8, 8, canvas.width - 16, canvas.height - 16, 20);
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = textColor;
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = 'bold 31px "Be Vietnam Pro", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+        return new THREE.Mesh(new THREE.PlaneGeometry(80, 12), mat);
+      }
+
+      function createProjectionPlane(colorHex, borderHex, labelText, labelBg, labelColor) {
+        const group = new THREE.Group();
+        
+        const geo = new THREE.PlaneGeometry(S, S);
+        const mat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.30,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        group.add(mesh);
+
+        const edges = new THREE.EdgesGeometry(geo);
+        const lineMat = new THREE.LineBasicMaterial({ color: borderHex, linewidth: 2 });
+        const border = new THREE.LineSegments(edges, lineMat);
+        group.add(border);
+
+        const grid = new THREE.GridHelper(S, 14, borderHex, borderHex);
+        grid.rotation.x = Math.PI / 2;
+        grid.material.transparent = true;
+        grid.material.opacity = 0.11;
+        group.add(grid);
+
+        const label = createPlaneLabel(labelText, labelBg, labelColor);
+        label.position.set(0, S / 2 - 8.5, 0.6);
+        group.add(label);
+
+        return { group, mesh, border, grid, label };
+      }
+
+      const p1Pivot = new THREE.Group();
+      p1Pivot.position.set(OX - S / 2, OY + S / 2, OZ);
+      rootGroup.add(p1Pivot);
+      const p1Obj = createProjectionPlane(0x6ee7b7, 0x065f46, 'P1 - Mặt phẳng hình chiếu đứng', '#ecfdf5', '#065f46');
+      p1Pivot.add(p1Obj.group);
+
+      const p2Pivot = new THREE.Group();
+      p2Pivot.position.set(OX - S / 2, OY, OZ);
+      rootGroup.add(p2Pivot);
+      const p2Obj = createProjectionPlane(0xfde047, 0x854d0e, 'P2 - Mặt phẳng hình chiếu bằng', '#fefce8', '#854d0e');
+      p2Obj.group.rotation.x = -Math.PI / 2;
+      p2Obj.group.position.set(0, 0, S / 2);
+      p2Obj.label.position.set(0, -S / 2 + 8.5, 0.6);
+      p2Pivot.add(p2Obj.group);
+
+      const p3Pivot = new THREE.Group();
+      p3Pivot.position.set(OX, OY + S / 2, OZ);
+      rootGroup.add(p3Pivot);
+      const p3Obj = createProjectionPlane(0xfda4af, 0x9f1239, 'P3 - Mặt phẳng hình chiếu cạnh', '#fff1f2', '#9f1239');
+      p3Obj.group.rotation.y = -Math.PI / 2;
+      p3Obj.group.position.set(0, 0, S / 2);
+      p3Pivot.add(p3Obj.group);
+
+      const axesGroup = new THREE.Group();
+      const axisMat = new THREE.LineBasicMaterial({ color: 0x0f172a, linewidth: 3 });
+      const axisPts = [
+        new THREE.Vector3(OX - S, OY, OZ), new THREE.Vector3(OX, OY, OZ),
+        new THREE.Vector3(OX, OY, OZ), new THREE.Vector3(OX, OY + S, OZ),
+        new THREE.Vector3(OX, OY, OZ), new THREE.Vector3(OX, OY, OZ + S)
+      ];
+      const axisGeo = new THREE.BufferGeometry().setFromPoints(axisPts);
+      axesGroup.add(new THREE.LineSegments(axisGeo, axisMat));
+      rootGroup.add(axesGroup);
+
+      // ==========================================
+      // 3. PROJECTION DIRECTION ARROWS (3 RED ARROWS)
+      // ==========================================
+      const arrowsGroup = new THREE.Group();
+      rootGroup.add(arrowsGroup);
+
+      function createDirectionArrow(dirVec, originVec, labelStr) {
+        const g = new THREE.Group();
+        const arrowLen = 25;
+        const headLen = 8;
+        const headWidth = 5;
+        const normDir = dirVec.clone().normalize();
+        const arrow = new THREE.ArrowHelper(normDir, originVec, arrowLen, 0xdc2626, headLen, headWidth);
+        
+        const shaftGeo = new THREE.CylinderGeometry(1.1, 1.1, arrowLen - headLen, 12);
+        const shaftMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+        const shaft = new THREE.Mesh(shaftGeo, shaftMat);
+        shaft.position.copy(originVec).addScaledVector(normDir, (arrowLen - headLen) / 2);
+        shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normDir);
+        g.add(arrow);
+        g.add(shaft);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 480;
+        canvas.height = 80;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#dc2626';
+        drawRoundRect(ctx, 4, 4, 472, 72, 16);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px "Be Vietnam Pro", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelStr, 240, 40);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.scale.set(45, 7.5, 1);
+        sprite.position.copy(originVec).addScaledVector(normDir, -10);
+        g.add(sprite);
+
+        return g;
+      }
+
+      arrowsGroup.add(createDirectionArrow(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-6, 6, 86), 'Hướng chiếu từ trước'));
+      arrowsGroup.add(createDirectionArrow(new THREE.Vector3(0, -1, 0), new THREE.Vector3(-6, 88, 6), 'Hướng chiếu từ trên'));
+      arrowsGroup.add(createDirectionArrow(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-92, 6, 6), 'Hướng chiếu từ trái'));
+
+      // ==========================================
+      // 4. TCVN DIMENSIONING ENGINE (EXACT SGK STYLE)
+      // ==========================================
+      let showDimensions = true;
+
+      const modelContainer = new THREE.Group();
+      rootGroup.add(modelContainer);
+
+      const dims3DGroup = new THREE.Group();
+      rootGroup.add(dims3DGroup);
+
+      const projP1Group = new THREE.Group();
+      projP1Group.position.set(0, 0, 0.35);
+      p1Obj.group.add(projP1Group);
+
+      const dimsP1Group = new THREE.Group();
+      dimsP1Group.position.set(0, 0, 0.60);
+      p1Obj.group.add(dimsP1Group);
+
+      const projP2Group = new THREE.Group();
+      projP2Group.position.set(0, 0, 0.35);
+      p2Obj.group.add(projP2Group);
+
+      const dimsP2Group = new THREE.Group();
+      dimsP2Group.position.set(0, 0, 0.60);
+      p2Obj.group.add(dimsP2Group);
+
+      const projP3Group = new THREE.Group();
+      projP3Group.position.set(0, 0, 0.35);
+      p3Obj.group.add(projP3Group);
+
+      const dimsP3Group = new THREE.Group();
+      dimsP3Group.position.set(0, 0, 0.60);
+      p3Obj.group.add(dimsP3Group);
+
+      const raysGroup = new THREE.Group();
+      rootGroup.add(raysGroup);
+
+      const dimLine2DMat = new THREE.LineBasicMaterial({ color: 0x0f172a, linewidth: 1.5 });
+      const dimLine3DMat = new THREE.LineBasicMaterial({ color: 0xdc2626, linewidth: 1.8 });
+
+      function makeCleanTextTexture(text, colorHex = '#0f172a', italic = true) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 96;
+        const ctx = canvas.getContext('2d');
+
+        ctx.font = `${italic ? 'italic ' : ''}bold 52px "Be Vietnam Pro", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.strokeText(text, 128, 48);
+
+        ctx.fillStyle = colorHex;
+        ctx.fillText(text, 128, 48);
+
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function add2DDimension(targetGroup, x1, y1, x2, y2, offsetDist, labelText, isVertical = false) {
+        const p1 = new THREE.Vector2(x1, y1);
+        const p2 = new THREE.Vector2(x2, y2);
+        const dir = new THREE.Vector2().subVectors(p2, p1);
+        const len = dir.length();
+        if (len < 0.1) return;
+        const u = dir.clone().divideScalar(len);
+        const n = new THREE.Vector2(-u.y, u.x);
+
+        const extOverhang = 3.0;
+        const sign = offsetDist >= 0 ? 1 : -1;
+
+        const d1 = p1.clone().addScaledVector(n, offsetDist);
+        const d2 = p2.clone().addScaledVector(n, offsetDist);
+        const e1 = p1.clone().addScaledVector(n, offsetDist + sign * extOverhang);
+        const e2 = p2.clone().addScaledVector(n, offsetDist + sign * extOverhang);
+
+        const pts = [
+          new THREE.Vector3(p1.x, p1.y, 0), new THREE.Vector3(e1.x, e1.y, 0),
+          new THREE.Vector3(p2.x, p2.y, 0), new THREE.Vector3(e2.x, e2.y, 0),
+          new THREE.Vector3(d1.x, d1.y, 0), new THREE.Vector3(d2.x, d2.y, 0)
+        ];
+
+        const aLen = 3.0;
+        const aWid = 0.85;
+        const d1A = d1.clone().addScaledVector(u, aLen).addScaledVector(n, aWid);
+        const d1B = d1.clone().addScaledVector(u, aLen).addScaledVector(n, -aWid);
+        const d2A = d2.clone().addScaledVector(u, -aLen).addScaledVector(n, aWid);
+        const d2B = d2.clone().addScaledVector(u, -aLen).addScaledVector(n, -aWid);
+
+        pts.push(
+          new THREE.Vector3(d1.x, d1.y, 0), new THREE.Vector3(d1A.x, d1A.y, 0),
+          new THREE.Vector3(d1.x, d1.y, 0), new THREE.Vector3(d1B.x, d1B.y, 0),
+          new THREE.Vector3(d1A.x, d1A.y, 0), new THREE.Vector3(d1B.x, d1B.y, 0),
+          new THREE.Vector3(d2.x, d2.y, 0), new THREE.Vector3(d2A.x, d2A.y, 0),
+          new THREE.Vector3(d2.x, d2.y, 0), new THREE.Vector3(d2B.x, d2B.y, 0),
+          new THREE.Vector3(d2A.x, d2A.y, 0), new THREE.Vector3(d2B.x, d2B.y, 0)
+        );
+
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        targetGroup.add(new THREE.LineSegments(geo, dimLine2DMat));
+
+        const mid = new THREE.Vector2().addVectors(d1, d2).multiplyScalar(0.5);
+        const textShift = isVertical ? new THREE.Vector2(-3.4, 0) : new THREE.Vector2(0, 3.2);
+        const tex = makeCleanTextTexture(labelText, '#0f172a', false);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+        const badge = new THREE.Mesh(new THREE.PlaneGeometry(16, 6.0), mat);
+        badge.position.set(mid.x + textShift.x, mid.y + textShift.y, 0.25);
+        if (isVertical) badge.rotation.z = Math.PI / 2;
+        targetGroup.add(badge);
+      }
+
+      function add2DDiameterSGK(targetGroup, cx, cy, radius, angleDeg, labelText, leaderLen = 14, shelfDir = -1) {
+        const rad = (angleDeg * Math.PI) / 180;
+        const ux = Math.cos(rad), uy = Math.sin(rad);
+        const p1 = new THREE.Vector2(cx - ux * radius, cy - uy * radius);
+        const p2 = new THREE.Vector2(cx + ux * radius, cy + uy * radius);
+        const pOut = new THREE.Vector2(cx + ux * (radius + leaderLen), cy + uy * (radius + leaderLen));
+        const pShelf = new THREE.Vector2(pOut.x + shelfDir * 12, pOut.y);
+
+        const pts = [
+          new THREE.Vector3(p1.x, p1.y, 0), new THREE.Vector3(pOut.x, pOut.y, 0),
+          new THREE.Vector3(pOut.x, pOut.y, 0), new THREE.Vector3(pShelf.x, pShelf.y, 0)
+        ];
+
+        const nx = -uy, ny = ux;
+        const aLen = 2.8, aWid = 0.85;
+        pts.push(
+          new THREE.Vector3(p1.x, p1.y, 0), new THREE.Vector3(p1.x + ux*aLen + nx*aWid, p1.y + uy*aLen + ny*aWid, 0),
+          new THREE.Vector3(p1.x, p1.y, 0), new THREE.Vector3(p1.x + ux*aLen - nx*aWid, p1.y + uy*aLen - ny*aWid, 0),
+          new THREE.Vector3(p2.x, p2.y, 0), new THREE.Vector3(p2.x - ux*aLen + nx*aWid, p2.y - uy*aLen + ny*aWid, 0),
+          new THREE.Vector3(p2.x, p2.y, 0), new THREE.Vector3(p2.x - ux*aLen - nx*aWid, p2.y - uy*aLen - ny*aWid, 0)
+        );
+
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        targetGroup.add(new THREE.LineSegments(geo, dimLine2DMat));
+
+        const tex = makeCleanTextTexture(labelText, '#0f172a', false);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+        const badge = new THREE.Mesh(new THREE.PlaneGeometry(17.5, 6.5), mat);
+        badge.position.set((pOut.x + pShelf.x) / 2, pOut.y + 3.2, 0.25);
+        targetGroup.add(badge);
+      }
+
+      function add3DDimensionSGK(p1Vec, p2Vec, offsetVec, labelText, textNudgeVec = new THREE.Vector3(0, 3.2, 0)) {
+        const d1 = p1Vec.clone().add(offsetVec);
+        const d2 = p2Vec.clone().add(offsetVec);
+        const extDir = offsetVec.clone().normalize();
+        const e1 = d1.clone().addScaledVector(extDir, 2.8);
+        const e2 = d2.clone().addScaledVector(extDir, 2.8);
+
+        const pts = [p1Vec, e1, p2Vec, e2, d1, d2];
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        dims3DGroup.add(new THREE.LineSegments(geo, dimLine3DMat));
+
+        const dir = new THREE.Vector3().subVectors(d2, d1).normalize();
+        const coneGeo = new THREE.ConeGeometry(0.95, 3.2, 10);
+        const coneMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+
+        const c1 = new THREE.Mesh(coneGeo, coneMat);
+        c1.position.copy(d1).addScaledVector(dir, 1.6);
+        c1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().negate());
+        dims3DGroup.add(c1);
+
+        const c2 = new THREE.Mesh(coneGeo, coneMat);
+        c2.position.copy(d2).addScaledVector(dir, -1.6);
+        c2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        dims3DGroup.add(c2);
+
+        const mid = new THREE.Vector3().addVectors(d1, d2).multiplyScalar(0.5).add(textNudgeVec);
+        const tex = makeCleanTextTexture(labelText, '#dc2626', true);
+        const spMat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+        const sprite = new THREE.Sprite(spMat);
+        sprite.scale.set(17, 6.4, 1);
+        sprite.position.copy(mid);
+        dims3DGroup.add(sprite);
+      }
+
+      function add3DCenterCross(cx, yTop, cz, crossRadius) {
+        const pts = [
+          new THREE.Vector3(cx - crossRadius, yTop + 0.25, cz),
+          new THREE.Vector3(cx + crossRadius, yTop + 0.25, cz),
+          new THREE.Vector3(cx, yTop + 0.25, cz - crossRadius),
+          new THREE.Vector3(cx, yTop + 0.25, cz + crossRadius)
+        ];
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        dims3DGroup.add(new THREE.LineSegments(geo, dimLine3DMat));
+      }
+
+      // ==========================================
+      // 5. 3D MODELS + 2D PROJECTIONS + DIMENSIONS
+      // ==========================================
+      const solidYellowMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.35,
+        metalness: 0.08,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      });
+
+      const projFillMat = new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        side: THREE.DoubleSide
+      });
+
+      const visibleEdgeMat = new THREE.LineBasicMaterial({ color: 0x0f172a, linewidth: 2.5 });
+      const hiddenEdgeMat = new THREE.LineDashedMaterial({
+        color: 0x0f172a,
+        dashSize: 3.2,
+        gapSize: 2.2,
+        linewidth: 2
+      });
+      const centerLineMat = new THREE.LineDashedMaterial({
+        color: 0xdc2626,
+        dashSize: 5,
+        gapSize: 2,
+        linewidth: 1.5
+      });
+
+      function addCrispEdges(mesh, threshold = 25) {
+        const edges = new THREE.EdgesGeometry(mesh.geometry, threshold);
+        const line = new THREE.LineSegments(edges, visibleEdgeMat);
+        mesh.add(line);
+      }
+
+      function add2DFill(targetGroup, shape) {
+        const geo = new THREE.ShapeGeometry(shape);
+        const mesh = new THREE.Mesh(geo, projFillMat);
+        targetGroup.add(mesh);
+      }
+
+      function add2DLines(targetGroup, pairs, isDashed = false, isCenter = false) {
+        const pts = [];
+        pairs.forEach(([x1, y1, x2, y2]) => {
+          pts.push(new THREE.Vector3(x1, y1, 0.15), new THREE.Vector3(x2, y2, 0.15));
+        });
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = isCenter ? centerLineMat : (isDashed ? hiddenEdgeMat : visibleEdgeMat);
+        const lines = new THREE.LineSegments(geo, mat);
+        if (isDashed || isCenter) lines.computeLineDistances();
+        targetGroup.add(lines);
+      }
+
+      function addProjectionRays(rayPairs) {
+        const pts = [];
+        const coneGeo = new THREE.ConeGeometry(1.1, 3.2, 8);
+        const coneMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+        rayPairs.forEach(([pStart, pEnd]) => {
+          pts.push(pStart, pEnd);
+          const mid = new THREE.Vector3().lerpVectors(pStart, pEnd, 0.55);
+          const dir = new THREE.Vector3().subVectors(pEnd, pStart).normalize();
+          const cone = new THREE.Mesh(coneGeo, coneMat);
+          cone.position.copy(mid);
+          cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+          raysGroup.add(cone);
+        });
+
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const rayMat = new THREE.LineDashedMaterial({ color: 0xef4444, dashSize: 2.5, gapSize: 1.8 });
+        const lines = new THREE.LineSegments(geo, rayMat);
+        lines.computeLineDistances();
+        raysGroup.add(lines);
+      }
+
+      function clearCurrentModel() {
+        [modelContainer, dims3DGroup, projP1Group, dimsP1Group, projP2Group, dimsP2Group, projP3Group, dimsP3Group, raysGroup].forEach(g => {
+          while (g.children.length > 0) g.remove(g.children[0]);
+        });
+      }
+
+      function buildModel1() {
+        clearCurrentModel();
+        const cx = -6, cy = 6, cz = 6;
+        const W = 46, H = 46, D = 38;
+        const holeW = 23, holeH = 23;
+
+        const shape = new THREE.Shape();
+        shape.moveTo(-W / 2, -H / 2);
+        shape.lineTo(W / 2, -H / 2);
+        shape.lineTo(W / 2, H / 2);
+        shape.lineTo(-W / 2, H / 2);
+        shape.closePath();
+
+        const hole = new THREE.Path();
+        hole.moveTo(-holeW / 2, -holeH / 2);
+        hole.lineTo(-holeW / 2, holeH / 2);
+        hole.lineTo(holeW / 2, holeH / 2);
+        hole.lineTo(holeW / 2, -holeH / 2);
+        hole.closePath();
+        shape.holes.push(hole);
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: D, bevelEnabled: false });
+        extrudeGeo.translate(0, 0, -D / 2);
+        const mesh = new THREE.Mesh(extrudeGeo, solidYellowMat);
+        mesh.position.set(cx, cy, cz);
+        addCrispEdges(mesh);
+        modelContainer.add(mesh);
+
+        const x0 = cx - W/2, x1 = cx + W/2;
+        const y0 = cy - H/2, y1 = cy + H/2;
+        const z0 = cz - D/2, z1 = cz + D/2;
+
+        add3DDimensionSGK(new THREE.Vector3(x0, y0, z1), new THREE.Vector3(x1, y0, z1), new THREE.Vector3(0, -10, 0), '60', new THREE.Vector3(0, 2.8, 2));
+        add3DDimensionSGK(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, y0, z1), new THREE.Vector3(0, -10, 0), '50', new THREE.Vector3(-2.5, 2.8, 0));
+        add3DDimensionSGK(new THREE.Vector3(x1, y0, z1), new THREE.Vector3(x1, y1, z1), new THREE.Vector3(10, 0, 0), '60', new THREE.Vector3(3.2, 0, 0));
+        add3DDimensionSGK(new THREE.Vector3(cx - holeW/2, cy + holeH/2, z1), new THREE.Vector3(cx + holeW/2, cy + holeH/2, z1), new THREE.Vector3(0, 7, 0), '30', new THREE.Vector3(0, 2.5, 0));
+
+        add2DFill(projP1Group, shape);
+        add2DLines(projP1Group, [
+          [-W/2, -H/2, W/2, -H/2], [W/2, -H/2, W/2, H/2], [W/2, H/2, -W/2, H/2], [-W/2, H/2, -W/2, -H/2],
+          [-holeW/2, -holeH/2, holeW/2, -holeH/2], [holeW/2, -holeH/2, holeW/2, holeH/2],
+          [holeW/2, holeH/2, -holeW/2, holeH/2], [-holeW/2, holeH/2, -holeW/2, -holeH/2]
+        ], false);
+        add2DDimension(dimsP1Group, -W/2, -H/2, W/2, -H/2, -8.5, '60', false);
+        add2DDimension(dimsP1Group, W/2, -H/2, W/2, H/2, -8.5, '60', true);
+        add2DDimension(dimsP1Group, -holeW/2, holeH/2, holeW/2, holeH/2, 5.5, '30', false);
+
+        const p2Shape = new THREE.Shape();
+        p2Shape.moveTo(-W/2, -D/2); p2Shape.lineTo(W/2, -D/2); p2Shape.lineTo(W/2, D/2); p2Shape.lineTo(-W/2, D/2); p2Shape.closePath();
+        add2DFill(projP2Group, p2Shape);
+        add2DLines(projP2Group, [
+          [-W/2, -D/2, W/2, -D/2], [W/2, -D/2, W/2, D/2], [W/2, D/2, -W/2, D/2], [-W/2, D/2, -W/2, -D/2]
+        ], false);
+        add2DLines(projP2Group, [
+          [-holeW/2, -D/2, -holeW/2, D/2], [holeW/2, -D/2, holeW/2, D/2]
+        ], true);
+        add2DDimension(dimsP2Group, W/2, -D/2, W/2, D/2, -8.5, '50', true);
+
+        const p3Shape = new THREE.Shape();
+        p3Shape.moveTo(-D/2, -H/2); p3Shape.lineTo(D/2, -H/2); p3Shape.lineTo(D/2, H/2); p3Shape.lineTo(-D/2, H/2); p3Shape.closePath();
+        add2DFill(projP3Group, p3Shape);
+        add2DLines(projP3Group, [
+          [-D/2, -H/2, D/2, -H/2], [D/2, -H/2, D/2, H/2], [D/2, H/2, -D/2, H/2], [-D/2, H/2, -D/2, -H/2]
+        ], false);
+        add2DLines(projP3Group, [
+          [-D/2, -holeH/2, D/2, -holeH/2], [-D/2, holeH/2, D/2, holeH/2]
+        ], true);
+        add2DDimension(dimsP3Group, -D/2, -H/2, D/2, -H/2, -8.5, '50', false);
+
+        addProjectionRays([
+          [new THREE.Vector3(x0, y1, z0), new THREE.Vector3(x0, y1, OZ)],
+          [new THREE.Vector3(x1, y1, z0), new THREE.Vector3(x1, y1, OZ)],
+          [new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, y0, OZ)],
+          [new THREE.Vector3(x1, y0, z0), new THREE.Vector3(x1, y0, OZ)],
+          [new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, OY, z0)],
+          [new THREE.Vector3(x1, y0, z0), new THREE.Vector3(x1, OY, z0)],
+          [new THREE.Vector3(x0, y0, z1), new THREE.Vector3(x0, OY, z1)],
+          [new THREE.Vector3(x1, y0, z1), new THREE.Vector3(x1, OY, z1)],
+          [new THREE.Vector3(x1, y1, z0), new THREE.Vector3(OX, y1, z0)],
+          [new THREE.Vector3(x1, y1, z1), new THREE.Vector3(OX, y1, z1)],
+          [new THREE.Vector3(x1, y0, z0), new THREE.Vector3(OX, y0, z0)],
+          [new THREE.Vector3(x1, y0, z1), new THREE.Vector3(OX, y0, z1)]
+        ]);
+      }
+
+      function buildModel2() {
+        clearCurrentModel();
+        const sc = 0.62;
+        const W = 80 * sc, D = 70 * sc, H1 = 30 * sc;
+        const R = 30 * sc, H2 = 40 * sc;
+        const totalH = H1 + H2;
+        const cx = -6, cy = 6, cz = 6;
+        const yBottom = cy - totalH / 2;
+
+        const baseGeo = new THREE.BoxGeometry(W, H1, D);
+        const baseMesh = new THREE.Mesh(baseGeo, solidYellowMat);
+        baseMesh.position.set(cx, yBottom + H1 / 2, cz);
+        addCrispEdges(baseMesh);
+        modelContainer.add(baseMesh);
+
+        const cylGeo = new THREE.CylinderGeometry(R, R, H2, 48);
+        const cylMesh = new THREE.Mesh(cylGeo, solidYellowMat);
+        cylMesh.position.set(cx, yBottom + H1 + H2 / 2, cz);
+        addCrispEdges(cylMesh, 30);
+        modelContainer.add(cylMesh);
+
+        const x0 = cx - W/2, x1 = cx + W/2;
+        const y0 = yBottom, yMid = yBottom + H1, yTop = yBottom + totalH;
+        const z0 = cz - D/2, z1 = cz + D/2;
+
+        add3DCenterCross(cx, yTop, cz, 8);
+        add3DDimensionSGK(new THREE.Vector3(x0, y0, z1), new THREE.Vector3(x1, y0, z1), new THREE.Vector3(0, -10, 0), '80', new THREE.Vector3(0, 2.8, 2));
+        add3DDimensionSGK(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, y0, z1), new THREE.Vector3(0, -10, 0), '70', new THREE.Vector3(-2.5, 2.8, 0));
+        add3DDimensionSGK(new THREE.Vector3(x1, y0, z1), new THREE.Vector3(x1, yMid, z1), new THREE.Vector3(10, 0, 0), '30', new THREE.Vector3(3.2, 0, 0));
+        add3DDimensionSGK(new THREE.Vector3(cx + R, yMid, cz), new THREE.Vector3(cx + R, yTop, cz), new THREE.Vector3(11, 0, 0), '40', new THREE.Vector3(3.2, 0, 0));
+        add3DDimensionSGK(new THREE.Vector3(cx, yTop, cz - R), new THREE.Vector3(cx, yTop, cz + R), new THREE.Vector3(-34, 0, 0), 'Ø60', new THREE.Vector3(-3, 3.0, 0));
+
+        const p1Shape = new THREE.Shape();
+        p1Shape.moveTo(-W/2, -totalH/2); p1Shape.lineTo(W/2, -totalH/2);
+        p1Shape.lineTo(W/2, -totalH/2 + H1); p1Shape.lineTo(R, -totalH/2 + H1);
+        p1Shape.lineTo(R, totalH/2); p1Shape.lineTo(-R, totalH/2);
+        p1Shape.lineTo(-R, -totalH/2 + H1); p1Shape.lineTo(-W/2, -totalH/2 + H1);
+        p1Shape.closePath();
+        add2DFill(projP1Group, p1Shape);
+        add2DLines(projP1Group, [
+          [-W/2, -totalH/2, W/2, -totalH/2], [W/2, -totalH/2, W/2, -totalH/2 + H1],
+          [-W/2, -totalH/2, -W/2, -totalH/2 + H1], [-W/2, -totalH/2 + H1, W/2, -totalH/2 + H1],
+          [-R, -totalH/2 + H1, -R, totalH/2], [R, -totalH/2 + H1, R, totalH/2],
+          [-R, totalH/2, R, totalH/2]
+        ], false);
+        add2DLines(projP1Group, [[0, -totalH/2 - 3, 0, totalH/2 + 3]], false, true);
+
+        add2DDimension(dimsP1Group, -W/2, -totalH/2, W/2, -totalH/2, -8.5, '80', false);
+        add2DDimension(dimsP1Group, W/2, -totalH/2, W/2, -totalH/2 + H1, -8.5, '30', true);
+        add2DDimension(dimsP1Group, R, -totalH/2 + H1, R, totalH/2, -(W/2 - R + 8.5), '40', true);
+
+        const p2Shape = new THREE.Shape();
+        p2Shape.moveTo(-W/2, -D/2); p2Shape.lineTo(W/2, -D/2); p2Shape.lineTo(W/2, D/2); p2Shape.lineTo(-W/2, D/2); p2Shape.closePath();
+        add2DFill(projP2Group, p2Shape);
+        add2DLines(projP2Group, [
+          [-W/2, -D/2, W/2, -D/2], [W/2, -D/2, W/2, D/2], [W/2, D/2, -W/2, D/2], [-W/2, D/2, -W/2, -D/2]
+        ], false);
+        const circlePts = [];
+        for (let i = 0; i < 64; i++) {
+          const a1 = (i / 64) * Math.PI * 2, a2 = ((i + 1) / 64) * Math.PI * 2;
+          circlePts.push([Math.cos(a1) * R, Math.sin(a1) * R, Math.cos(a2) * R, Math.sin(a2) * R]);
+        }
+        add2DLines(projP2Group, circlePts, false);
+        add2DLines(projP2Group, [[-R - 3, 0, R + 3, 0], [0, -R - 3, 0, R + 3]], false, true);
+
+        add2DDimension(dimsP2Group, W/2, -D/2, W/2, D/2, -8.5, '70', true);
+        add2DDiameterSGK(dimsP2Group, 0, 0, R, 112, 'Ø60', 11, -1);
+
+        const p3Shape = new THREE.Shape();
+        p3Shape.moveTo(-D/2, -totalH/2); p3Shape.lineTo(D/2, -totalH/2);
+        p3Shape.lineTo(D/2, -totalH/2 + H1); p3Shape.lineTo(R, -totalH/2 + H1);
+        p3Shape.lineTo(R, totalH/2); p3Shape.lineTo(-R, totalH/2);
+        p3Shape.lineTo(-R, -totalH/2 + H1); p3Shape.lineTo(-D/2, -totalH/2 + H1);
+        p3Shape.closePath();
+        add2DFill(projP3Group, p3Shape);
+        add2DLines(projP3Group, [
+          [-D/2, -totalH/2, D/2, -totalH/2], [D/2, -totalH/2, D/2, -totalH/2 + H1],
+          [-D/2, -totalH/2, -D/2, -totalH/2 + H1], [-D/2, -totalH/2 + H1, D/2, -totalH/2 + H1],
+          [-R, -totalH/2 + H1, -R, totalH/2], [R, -totalH/2 + H1, R, totalH/2],
+          [-R, totalH/2, R, totalH/2]
+        ], false);
+        add2DLines(projP3Group, [[0, -totalH/2 - 3, 0, totalH/2 + 3]], false, true);
+
+        addProjectionRays([
+          [new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, y0, OZ)],
+          [new THREE.Vector3(x1, y0, z0), new THREE.Vector3(x1, y0, OZ)],
+          [new THREE.Vector3(cx - R, yTop, cz), new THREE.Vector3(cx - R, yTop, OZ)],
+          [new THREE.Vector3(cx + R, yTop, cz), new THREE.Vector3(cx + R, yTop, OZ)],
+          [new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, OY, z0)],
+          [new THREE.Vector3(x1, y0, z1), new THREE.Vector3(x1, OY, z1)],
+          [new THREE.Vector3(x1, y0, z0), new THREE.Vector3(OX, y0, z0)],
+          [new THREE.Vector3(cx, yTop, cz + R), new THREE.Vector3(OX, yTop, cz + R)]
+        ]);
+      }
+
+      function buildModel3() {
+        clearCurrentModel();
+        const sc = 0.56;
+        const W = 80 * sc, D = 70 * sc, H1 = 30 * sc;
+        const R1 = 30 * sc, H2 = 20 * sc;
+        const R2 = 20 * sc, H3 = 30 * sc;
+        const totalH = H1 + H2 + H3;
+        const cx = -6, cy = 6, cz = 6;
+        const yBottom = cy - totalH / 2;
+
+        const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(W, H1, D), solidYellowMat);
+        baseMesh.position.set(cx, yBottom + H1 / 2, cz);
+        addCrispEdges(baseMesh);
+        modelContainer.add(baseMesh);
+
+        const cylMesh = new THREE.Mesh(new THREE.CylinderGeometry(R1, R1, H2, 48), solidYellowMat);
+        cylMesh.position.set(cx, yBottom + H1 + H2 / 2, cz);
+        addCrispEdges(cylMesh, 30);
+        modelContainer.add(cylMesh);
+
+        const frustumMesh = new THREE.Mesh(new THREE.CylinderGeometry(R2, R1, H3, 48), solidYellowMat);
+        frustumMesh.position.set(cx, yBottom + H1 + H2 + H3 / 2, cz);
+        addCrispEdges(frustumMesh, 30);
+        modelContainer.add(frustumMesh);
+
+        const x0 = cx - W/2, x1 = cx + W/2;
+        const y0 = yBottom, yMid1 = yBottom + H1, yMid2 = yMid1 + H2, yTop = yBottom + totalH;
+        const z0 = cz - D/2, z1 = cz + D/2;
+
+        add3DCenterCross(cx, yTop, cz, 6.5);
+        add3DDimensionSGK(new THREE.Vector3(x0, y0, z1), new THREE.Vector3(x1, y0, z1), new THREE.Vector3(0, -10, 0), '80', new THREE.Vector3(0, 2.8, 2));
+        add3DDimensionSGK(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, y0, z1), new THREE.Vector3(0, -10, 0), '70', new THREE.Vector3(-2.5, 2.8, 0));
+        add3DDimensionSGK(new THREE.Vector3(x1, y0, z1), new THREE.Vector3(x1, yMid1, z1), new THREE.Vector3(10, 0, 0), '30', new THREE.Vector3(3.2, 0, 0));
+        add3DDimensionSGK(new THREE.Vector3(cx + R1, yMid1, cz), new THREE.Vector3(cx + R1, yMid2, cz), new THREE.Vector3(13, 0, 0), '20', new THREE.Vector3(3.2, 0, 0));
+        add3DDimensionSGK(new THREE.Vector3(cx + R2, yMid2, cz), new THREE.Vector3(cx + R2, yTop, cz), new THREE.Vector3(13 + (R1 - R2), 0, 0), '30', new THREE.Vector3(3.2, 0, 0));
+        add3DDimensionSGK(new THREE.Vector3(cx, yMid1, cz - R1), new THREE.Vector3(cx, yMid1, cz + R1), new THREE.Vector3(-34, 0, 0), 'Ø60', new THREE.Vector3(-3, 3.0, 0));
+        add3DDimensionSGK(new THREE.Vector3(cx, yTop, cz - R2), new THREE.Vector3(cx, yTop, cz + R2), new THREE.Vector3(-26, 0, 0), 'Ø40', new THREE.Vector3(-3, 3.0, 0));
+
+        const y1 = -totalH/2 + H1;
+        const y2 = y1 + H2;
+        const y3 = totalH/2;
+
+        const p1Shape = new THREE.Shape();
+        p1Shape.moveTo(-W/2, -totalH/2); p1Shape.lineTo(W/2, -totalH/2);
+        p1Shape.lineTo(W/2, y1); p1Shape.lineTo(R1, y1);
+        p1Shape.lineTo(R1, y2); p1Shape.lineTo(R2, y3);
+        p1Shape.lineTo(-R2, y3); p1Shape.lineTo(-R1, y2);
+        p1Shape.lineTo(-R1, y1); p1Shape.lineTo(-W/2, y1);
+        p1Shape.closePath();
+        add2DFill(projP1Group, p1Shape);
+        add2DLines(projP1Group, [
+          [-W/2, -totalH/2, W/2, -totalH/2], [W/2, -totalH/2, W/2, y1], [-W/2, -totalH/2, -W/2, y1],
+          [-W/2, y1, W/2, y1], [-R1, y1, -R1, y2], [R1, y1, R1, y2], [-R1, y2, R1, y2],
+          [-R1, y2, -R2, y3], [R1, y2, R2, y3], [-R2, y3, R2, y3]
+        ], false);
+        add2DLines(projP1Group, [[0, -totalH/2 - 3, 0, y3 + 3]], false, true);
+
+        add2DDimension(dimsP1Group, -W/2, -totalH/2, W/2, -totalH/2, -8.5, '80', false);
+        add2DDimension(dimsP1Group, W/2, -totalH/2, W/2, y1, -8.5, '30', true);
+        add2DDimension(dimsP1Group, R1, y1, R1, y2, -(W/2 - R1 + 8.5), '20', true);
+        add2DDimension(dimsP1Group, R2, y2, R2, y3, -(W/2 - R2 + 8.5), '30', true);
+
+        const p2Shape = new THREE.Shape();
+        p2Shape.moveTo(-W/2, -D/2); p2Shape.lineTo(W/2, -D/2); p2Shape.lineTo(W/2, D/2); p2Shape.lineTo(-W/2, D/2); p2Shape.closePath();
+        add2DFill(projP2Group, p2Shape);
+        add2DLines(projP2Group, [
+          [-W/2, -D/2, W/2, -D/2], [W/2, -D/2, W/2, D/2], [W/2, D/2, -W/2, D/2], [-W/2, D/2, -W/2, -D/2]
+        ], false);
+        const cPts = [];
+        for (let i = 0; i < 64; i++) {
+          const a1 = (i / 64) * Math.PI * 2, a2 = ((i + 1) / 64) * Math.PI * 2;
+          cPts.push([Math.cos(a1)*R1, Math.sin(a1)*R1, Math.cos(a2)*R1, Math.sin(a2)*R1]);
+          cPts.push([Math.cos(a1)*R2, Math.sin(a1)*R2, Math.cos(a2)*R2, Math.sin(a2)*R2]);
+        }
+        add2DLines(projP2Group, cPts, false);
+        add2DLines(projP2Group, [[-R1 - 3, 0, R1 + 3, 0], [0, -R1 - 3, 0, R1 + 3]], false, true);
+
+        add2DDimension(dimsP2Group, W/2, -D/2, W/2, D/2, -8.5, '70', true);
+        add2DDiameterSGK(dimsP2Group, 0, 0, R1, 125, 'Ø60', 11, -1);
+        add2DDiameterSGK(dimsP2Group, 0, 0, R2, 50, 'Ø40', 15, 1);
+
+        const p3Shape = new THREE.Shape();
+        p3Shape.moveTo(-D/2, -totalH/2); p3Shape.lineTo(D/2, -totalH/2);
+        p3Shape.lineTo(D/2, y1); p3Shape.lineTo(R1, y1);
+        p3Shape.lineTo(R1, y2); p3Shape.lineTo(R2, y3);
+        p3Shape.lineTo(-R2, y3); p3Shape.lineTo(-R1, y2);
+        p3Shape.lineTo(-R1, y1); p3Shape.lineTo(-D/2, y1);
+        p3Shape.closePath();
+        add2DFill(projP3Group, p3Shape);
+        add2DLines(projP3Group, [
+          [-D/2, -totalH/2, D/2, -totalH/2], [D/2, -totalH/2, D/2, y1], [-D/2, -totalH/2, -D/2, y1],
+          [-D/2, y1, D/2, y1], [-R1, y1, -R1, y2], [R1, y1, R1, y2], [-R1, y2, R1, y2],
+          [-R1, y2, -R2, y3], [R1, y2, R2, y3], [-R2, y3, R2, y3]
+        ], false);
+        add2DLines(projP3Group, [[0, -totalH/2 - 3, 0, y3 + 3]], false, true);
+
+        addProjectionRays([
+          [new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, y0, OZ)],
+          [new THREE.Vector3(x1, y0, z0), new THREE.Vector3(x1, y0, OZ)],
+          [new THREE.Vector3(cx - R2, yTop, cz), new THREE.Vector3(cx - R2, yTop, OZ)],
+          [new THREE.Vector3(cx + R2, yTop, cz), new THREE.Vector3(cx + R2, yTop, OZ)],
+          [new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x0, OY, z0)],
+          [new THREE.Vector3(x1, y0, z1), new THREE.Vector3(x1, OY, z1)],
+          [new THREE.Vector3(x1, y0, z0), new THREE.Vector3(OX, y0, z0)],
+          [new THREE.Vector3(cx, yTop, cz + R2), new THREE.Vector3(OX, yTop, cz + R2)]
+        ]);
+      }
+
+      buildModel1();
+
+      // ==========================================
+      // 6. ANIMATION STATE & INTERACTION LOGIC
+      // ==========================================
+      let isUnfolded = false;
+      let unfoldProgress = 0;
+      let showRays = true;
+      let showPlanes = true;
+
+      function smoothMoveCamera(pos, look) {
+        targetCamPos.copy(pos);
+        targetLookAt.copy(look);
+        camAnimating = true;
+      }
+
+      function updateDimensionsVisibility() {
+        dims3DGroup.visible = showDimensions && !isUnfolded;
+        dimsP1Group.visible = showDimensions;
+        dimsP2Group.visible = showDimensions;
+        dimsP3Group.visible = showDimensions;
+      }
+
+      const modelBtns = document.querySelectorAll('.model-btn');
+      modelBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          modelBtns.forEach(b => b.classList.remove('btn-active'));
+          btn.classList.add('btn-active');
+          const idx = parseInt(btn.dataset.model);
+          if (idx === 0) buildModel1();
+          if (idx === 1) buildModel2();
+          if (idx === 2) buildModel3();
+          raysGroup.visible = showRays && !isUnfolded;
+          updateDimensionsVisibility();
+        });
+      });
+
+      const viewBtns = document.querySelectorAll('.view-btn');
+      viewBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (isUnfolded) toggleUnfold(false);
+          viewBtns.forEach(b => b.classList.remove('btn-active'));
+          btn.classList.add('btn-active');
+          const view = btn.dataset.view;
+          if (view === 'iso') {
+            smoothMoveCamera(new THREE.Vector3(-215, 175, 240), new THREE.Vector3(6, -6, -6));
+          } else if (view === 'front') {
+            setTitleCollapsed(true);
+            smoothMoveCamera(new THREE.Vector3(-6, 6, 305), new THREE.Vector3(-6, 6, -62));
+          } else if (view === 'top') {
+            setTitleCollapsed(true);
+            smoothMoveCamera(new THREE.Vector3(-6, 305, 6.1), new THREE.Vector3(-6, -62, 6));
+          } else if (view === 'left') {
+            setTitleCollapsed(true);
+            smoothMoveCamera(new THREE.Vector3(-305, 6, 6), new THREE.Vector3(62, 6, 6));
+          }
+        });
+      });
+
+      const btnUnfold = document.getElementById('btn-unfold');
+      const unfoldLabel = document.getElementById('unfold-label');
+      const modeBadge = document.getElementById('mode-badge');
+
+      function toggleUnfold(forceState) {
+        isUnfolded = typeof forceState === 'boolean' ? forceState : !isUnfolded;
+        if (isUnfolded) {
+          setTitleCollapsed(true);
+          btnUnfold.classList.add('btn-unfold-active');
+          unfoldLabel.textContent = 'THU GỌN VỀ KHÔNG GIAN 3D';
+          modeBadge.textContent = 'Chế độ: Trải phẳng bản vẽ 2D (Hình 2.5 & 2.24)';
+          modeBadge.className = 'font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-lg';
+          modelContainer.visible = false;
+          raysGroup.visible = false;
+          arrowsGroup.visible = false;
+          viewBtns.forEach(b => b.classList.remove('btn-active'));
+          smoothMoveCamera(new THREE.Vector3(62, -62, 340), new THREE.Vector3(62, -62, -62));
+        } else {
+          btnUnfold.classList.remove('btn-unfold-active');
+          unfoldLabel.textContent = 'TRẢI PHẲNG 3 MẶT CHIẾU (H.2.5)';
+          modeBadge.textContent = 'Chế độ: Không gian 3D (Hình 2.4)';
+          modeBadge.className = 'font-bold text-sky-700 bg-sky-100 px-3 py-1 rounded-lg';
+          modelContainer.visible = true;
+          raysGroup.visible = showRays;
+          arrowsGroup.visible = true;
+          smoothMoveCamera(defaultCamPos, defaultTarget);
+          document.querySelector('[data-view="iso"]').classList.add('btn-active');
+        }
+        updateDimensionsVisibility();
+      }
+
+      btnUnfold.addEventListener('click', () => toggleUnfold());
+
+      const btnDims = document.getElementById('btn-dims');
+      btnDims.addEventListener('click', () => {
+        showDimensions = !showDimensions;
+        updateDimensionsVisibility();
+        btnDims.innerHTML = showDimensions
+          ? '<span>📏 Số liệu kích thước: BẬT</span>'
+          : '<span>🚫 Số liệu kích thước: TẮT</span>';
+        btnDims.classList.toggle('opacity-60', !showDimensions);
+      });
+
+      const btnRays = document.getElementById('btn-rays');
+      btnRays.addEventListener('click', () => {
+        showRays = !showRays;
+        raysGroup.visible = showRays && !isUnfolded;
+        btnRays.textContent = showRays ? '👁️ Tia chiếu: BẬT' : '🙈 Tia chiếu: TẮT';
+        btnRays.classList.toggle('opacity-60', !showRays);
+      });
+
+      const btnPlanes = document.getElementById('btn-planes');
+      btnPlanes.addEventListener('click', () => {
+        showPlanes = !showPlanes;
+        [p1Obj, p2Obj, p3Obj].forEach(p => {
+          p.mesh.visible = showPlanes;
+          p.border.visible = showPlanes;
+          p.grid.visible = showPlanes;
+          p.label.visible = showPlanes;
+        });
+        axesGroup.visible = showPlanes;
+        btnPlanes.textContent = showPlanes ? '📐 Khung MP: BẬT' : '📄 Khung MP: TẮT';
+        btnPlanes.classList.toggle('opacity-60', !showPlanes);
+      });
+
+      const btnFullscreen = document.getElementById('btn-fullscreen');
+      const fsText = document.getElementById('fs-text');
+      btnFullscreen.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+      document.addEventListener('fullscreenchange', () => {
+        fsText.textContent = document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(mount.clientWidth, mount.clientHeight);
+      });
+
+      // ==========================================
+      // 7. MAIN RENDER LOOP
+      // ==========================================
+      function animate() {
+        requestAnimationFrame(animate);
+
+        const targetUnfold = isUnfolded ? 1 : 0;
+        unfoldProgress += (targetUnfold - unfoldProgress) * 0.08;
+
+        p2Pivot.rotation.x = unfoldProgress * (Math.PI / 2);
+        p3Pivot.rotation.y = unfoldProgress * (Math.PI / 2);
+
+        if (camAnimating) {
+          camera.position.lerp(targetCamPos, 0.08);
+          controls.target.lerp(targetLookAt, 0.08);
+          if (camera.position.distanceTo(targetCamPos) < 0.8 && controls.target.distanceTo(targetLookAt) < 0.8) {
+            camAnimating = false;
+          }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    });
+  </script>
+</body>
+</html>
